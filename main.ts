@@ -1,28 +1,27 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-
-// The single line this repository submits to the bounty.
-//
-// Contract: one sentence, at most 25 words. The judge model reads this line
-// from the output file, so nothing else is written there.
-const SENTENCE =
-  "I'm a software developer: I tell a computer exactly what to do, then find out why exactly what I said broke everything.";
+import { pathToFileURL } from "node:url";
+import { SENTENCE } from "./sentence.ts";
 
 const MAX_WORDS = 25;
+const MAX_CHARS = 199;
 
-function assertEntry(text: string): void {
+export function assertEntry(text: string): void {
+  const chars = [...text].length;
   const words = text.split(/\s+/).filter(Boolean);
 
-  if (words.length === 0) {
-    throw new Error("entry is empty");
+  if (chars < 1 || chars > MAX_CHARS) {
+    throw new Error(`entry must be 1-${MAX_CHARS} characters, got ${chars}`);
+  }
+  if (/\s$/.test(text)) {
+    throw new Error("entry must not end with trailing whitespace");
   }
   if (words.length > MAX_WORDS) {
     throw new Error(`entry must be at most ${MAX_WORDS} words, got ${words.length}`);
   }
   if (!/[.!?]$/.test(text)) {
-    throw new Error("entry must end with a single sentence-ending punctuation mark");
+    throw new Error("entry must end with a sentence-ending punctuation mark");
   }
-  // A colon or comma is fine; a second "." / "!" / "?" mid-line is not.
   if (/[.!?]\s+\S/.test(text)) {
     throw new Error("entry must be exactly one sentence");
   }
@@ -43,8 +42,6 @@ async function main(): Promise<void> {
   try {
     await writeEntry(preferred);
   } catch (error) {
-    // An explicit MAKEFUN_OUTPUT must never be silently redirected; only the
-    // container default may fall back to a local path for plain dev runs.
     if (configured) {
       throw error;
     }
@@ -54,9 +51,9 @@ async function main(): Promise<void> {
   }
 
   console.log(SENTENCE);
-  console.log(
-    `wrote ${written} (${SENTENCE.split(/\s+/).filter(Boolean).length} words)`,
-  );
+  console.log(`wrote ${written} (${[...SENTENCE].length} characters)`);
 }
 
-await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await main();
+}
